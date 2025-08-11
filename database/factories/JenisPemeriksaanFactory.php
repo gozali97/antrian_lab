@@ -25,22 +25,24 @@ class JenisPemeriksaanFactory extends Factory
     public function definition(): array
     {
         $jenisTests = [
-            'Darah Lengkap',
-            'Urine Lengkap',
-            'Kolesterol',
-            'Gula Darah',
-            'Asam Urat',
-            'Fungsi Hati',
-            'Fungsi Ginjal',
-            'Thyroid',
-            'Hepatitis B',
-            'HIV'
+            ['nama' => 'Darah Lengkap', 'kode' => 'LAB_DARAH'],
+            ['nama' => 'Urine Lengkap', 'kode' => 'LAB_URINE'],
+            ['nama' => 'Kolesterol', 'kode' => 'LAB_KOLESTEROL'],
+            ['nama' => 'Gula Darah', 'kode' => 'LAB_GULA'],
+            ['nama' => 'Asam Urat', 'kode' => 'LAB_ASAM_URAT'],
+            ['nama' => 'Fungsi Hati', 'kode' => 'LAB_HATI'],
+            ['nama' => 'Fungsi Ginjal', 'kode' => 'LAB_GINJAL'],
+            ['nama' => 'Thyroid', 'kode' => 'LAB_THYROID'],
+            ['nama' => 'Hepatitis B', 'kode' => 'LAB_HEPATITIS'],
+            ['nama' => 'HIV', 'kode' => 'LAB_HIV']
         ];
 
-        $nama = $this->faker->randomElement($jenisTests);
+        $selectedTest = $this->faker->randomElement($jenisTests);
+        $uniqueCode = $selectedTest['kode'] . '_' . $this->faker->unique()->numberBetween(1000, 9999);
         
         return [
-            'nama' => $nama,
+            'kode' => $uniqueCode,
+            'nama' => $selectedTest['nama'],
             'deskripsi' => $this->faker->sentence(10),
             'harga' => $this->faker->numberBetween(25000, 150000),
             'estimasi_waktu' => $this->faker->numberBetween(15, 60),
@@ -76,6 +78,7 @@ class JenisPemeriksaanFactory extends Factory
     public function bloodTest(): static
     {
         return $this->state(fn (array $attributes) => [
+            'kode' => 'LAB_DARAH_' . $this->faker->unique()->numberBetween(1000, 9999),
             'nama' => 'Darah Lengkap',
             'deskripsi' => 'Pemeriksaan darah lengkap meliputi hemoglobin, leukosit, trombosit',
             'harga' => 50000,
@@ -89,6 +92,7 @@ class JenisPemeriksaanFactory extends Factory
     public function urineTest(): static
     {
         return $this->state(fn (array $attributes) => [
+            'kode' => 'LAB_URINE_' . $this->faker->unique()->numberBetween(1000, 9999),
             'nama' => 'Urine Lengkap',
             'deskripsi' => 'Pemeriksaan urine lengkap untuk mendeteksi infeksi dan gangguan ginjal',
             'harga' => 35000,
@@ -102,6 +106,7 @@ class JenisPemeriksaanFactory extends Factory
     public function cholesterolTest(): static
     {
         return $this->state(fn (array $attributes) => [
+            'kode' => 'LAB_KOLESTEROL_' . $this->faker->unique()->numberBetween(1000, 9999),
             'nama' => 'Kolesterol',
             'deskripsi' => 'Pemeriksaan kadar kolesterol total, HDL, LDL, dan trigliserida',
             'harga' => 75000,

@@ -39,13 +39,13 @@ class AntrianUpdated implements ShouldBroadcast
         return [
             // Public channel for queue display
             new Channel('antrian-updates'),
-            
+
             // Private channel for specific jenis pemeriksaan
             new Channel('antrian-jenis-' . $this->antrian->jenis_pemeriksaan_id),
-            
+
             // Private channel for user's own antrian
             new PrivateChannel('user-antrian-' . $this->antrian->user_id),
-            
+
             // Channel for petugas/admin dashboard
             new PrivateChannel('admin-dashboard'),
         ];
@@ -64,23 +64,23 @@ class AntrianUpdated implements ShouldBroadcast
                 'nomor_antrian' => $this->antrian->nomor_antrian,
                 'nama' => $this->antrian->nama,
                 'status' => $this->antrian->status,
-                'prioritas' => $this->antrian->prioritas,
+
                 'waktu_daftar' => $this->antrian->waktu_daftar,
-                'waktu_dipanggil' => $this->antrian->waktu_dipanggil,
-                'waktu_mulai' => $this->antrian->waktu_mulai,
+                'waktu_panggil' => $this->antrian->waktu_panggil,
                 'waktu_selesai' => $this->antrian->waktu_selesai,
                 'jenis_pemeriksaan' => [
                     'id' => $this->antrian->jenisPemeriksaan->id,
                     'nama' => $this->antrian->jenisPemeriksaan->nama,
                     'kode' => $this->antrian->jenisPemeriksaan->kode,
                 ],
-                'user' => [
+                'user' => $this->antrian->user ? [
                     'id' => $this->antrian->user->id,
                     'name' => $this->antrian->user->name,
                     'role' => $this->antrian->user->role,
-                ]
+                ] : null
             ],
             'action' => $this->action,
+            'type' => 'antrian_updated',
             'timestamp' => $this->timestamp,
             'message' => $this->getActionMessage()
         ];
@@ -116,7 +116,7 @@ class AntrianUpdated implements ShouldBroadcast
     public function shouldBroadcast(): bool
     {
         // Only broadcast if the antrian exists and has a valid status
-        return $this->antrian && 
+        return $this->antrian &&
                in_array($this->antrian->status, ['menunggu', 'dipanggil', 'sedang_diperiksa', 'selesai', 'batal']);
     }
 }

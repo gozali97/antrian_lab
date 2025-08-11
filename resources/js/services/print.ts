@@ -1,4 +1,22 @@
-import { apiService, AntrianData } from './api';
+// Print service without API dependency
+
+// Define AntrianData interface locally
+interface AntrianData {
+  id: number;
+  nomor_antrian: string;
+  nama: string;
+  no_hp: string;
+  alamat: string;
+  tanggal_lahir: string;
+  jenis_pemeriksaan_id: number;
+  status: string;
+  waktu_daftar: string;
+  waktu_panggil?: string;
+  jenis_pemeriksaan?: {
+    nama: string;
+    estimasi_waktu?: number;
+  };
+}
 
 // Print configuration
 export interface PrintConfig {
@@ -98,10 +116,10 @@ class PrintService {
   // Generate print CSS for browser printing
   private generatePrintCSS(config: PrintConfig): string {
     const { paperSize, orientation, margins, fontSize, fontFamily } = config;
-    
+
     let paperWidth = '80mm';
     let paperHeight = 'auto';
-    
+
     switch (paperSize) {
       case 'A4':
         paperWidth = '210mm';
@@ -127,7 +145,7 @@ class PrintService {
           size: ${paperWidth} ${paperHeight};
           margin: ${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm;
         }
-        
+
         body {
           font-family: ${fontFamily};
           font-size: ${fontSize}px;
@@ -135,36 +153,36 @@ class PrintService {
           color: #000;
           background: #fff;
         }
-        
+
         .print-container {
           width: 100%;
           max-width: none;
         }
-        
+
         .no-print {
           display: none !important;
         }
-        
+
         .print-header {
           text-align: center;
           margin-bottom: 20px;
         }
-        
+
         .print-logo {
           max-width: 100px;
           height: auto;
         }
-        
+
         .print-title {
           font-size: ${fontSize + 4}px;
           font-weight: bold;
           margin: 10px 0;
         }
-        
+
         .print-content {
           margin: 20px 0;
         }
-        
+
         .print-row {
           display: flex;
           justify-content: space-between;
@@ -172,15 +190,15 @@ class PrintService {
           border-bottom: 1px dotted #ccc;
           padding-bottom: 2px;
         }
-        
+
         .print-label {
           font-weight: bold;
         }
-        
+
         .print-value {
           text-align: right;
         }
-        
+
         .print-queue-number {
           font-size: ${fontSize + 8}px;
           font-weight: bold;
@@ -189,12 +207,12 @@ class PrintService {
           padding: 10px;
           margin: 20px 0;
         }
-        
+
         .print-qr-code {
           text-align: center;
           margin: 20px 0;
         }
-        
+
         .print-footer {
           text-align: center;
           margin-top: 20px;
@@ -210,7 +228,7 @@ class PrintService {
   private generateTicketHTML(antrian: AntrianData, config: PrintConfig): string {
     const currentDate = new Date().toLocaleDateString('id-ID');
     const currentTime = new Date().toLocaleTimeString('id-ID');
-    
+
     return `
       <!DOCTYPE html>
       <html>
@@ -231,51 +249,51 @@ class PrintService {
               <div>Telp: (021) 1234567</div>
             </div>
           ` : ''}
-          
+
           <div class="print-content">
             <div class="print-queue-number">
               NOMOR ANTRIAN<br>
               ${antrian.nomor_antrian}
             </div>
-            
+
             <div class="print-row">
               <span class="print-label">Nama:</span>
               <span class="print-value">${antrian.nama}</span>
             </div>
-            
+
             <div class="print-row">
-              <span class="print-label">NIK:</span>
-              <span class="print-value">${antrian.nik}</span>
+              <span class="print-label">No. HP:</span>
+              <span class="print-value">${antrian.no_hp}</span>
             </div>
-            
+
             <div class="print-row">
               <span class="print-label">Pemeriksaan:</span>
               <span class="print-value">${antrian.jenis_pemeriksaan?.nama || '-'}</span>
             </div>
-            
+
             <div class="print-row">
               <span class="print-label">Tanggal:</span>
               <span class="print-value">${currentDate}</span>
             </div>
-            
+
             <div class="print-row">
               <span class="print-label">Waktu Daftar:</span>
               <span class="print-value">${currentTime}</span>
             </div>
-            
+
             <div class="print-row">
               <span class="print-label">Status:</span>
               <span class="print-value">${antrian.status.toUpperCase()}</span>
             </div>
           </div>
-          
+
           ${config.includeQR ? `
             <div class="print-qr-code">
               <img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${antrian.nomor_antrian}" alt="QR Code" />
               <div>Scan untuk cek status</div>
             </div>
           ` : ''}
-          
+
           <div class="print-footer">
             <div>Harap simpan tiket ini</div>
             <div>Estimasi waktu: ${antrian.jenis_pemeriksaan?.estimasi_waktu || 30} menit</div>
@@ -290,20 +308,20 @@ class PrintService {
   // Print ticket using browser print API
   async printTicket(antrian: AntrianData, config?: Partial<PrintConfig>): Promise<void> {
     const finalConfig = { ...this.config, ...config };
-    
+
     try {
       const ticketHTML = this.generateTicketHTML(antrian, finalConfig);
-      
+
       // Create a new window for printing
       const printWindow = window.open('', '_blank', 'width=800,height=600');
-      
+
       if (!printWindow) {
         throw new Error('Could not open print window. Please allow popups.');
       }
-      
+
       printWindow.document.write(ticketHTML);
       printWindow.document.close();
-      
+
       // Wait for content to load
       await new Promise<void>((resolve) => {
         printWindow.onload = () => {
@@ -314,7 +332,7 @@ class PrintService {
           }, 500);
         };
       });
-      
+
     } catch (error) {
       console.error('Failed to print ticket:', error);
       throw error;
@@ -325,12 +343,12 @@ class PrintService {
   private generateThermalCommands(antrian: AntrianData): string {
     const currentDate = new Date().toLocaleDateString('id-ID');
     const currentTime = new Date().toLocaleTimeString('id-ID');
-    
+
     let commands = '';
-    
+
     // Initialize printer
     commands += ESC_POS.INIT;
-    
+
     // Header
     commands += ESC_POS.ALIGN_CENTER;
     commands += ESC_POS.BOLD_ON;
@@ -344,7 +362,7 @@ class PrintService {
     commands += 'Telp: (021) 1234567';
     commands += ESC_POS.FEED_LINE;
     commands += ESC_POS.FEED_LINE;
-    
+
     // Queue number
     commands += ESC_POS.BOLD_ON;
     commands += ESC_POS.DOUBLE_HEIGHT;
@@ -355,12 +373,12 @@ class PrintService {
     commands += ESC_POS.NORMAL_SIZE;
     commands += ESC_POS.BOLD_OFF;
     commands += ESC_POS.FEED_LINE;
-    
+
     // Patient details
     commands += ESC_POS.ALIGN_LEFT;
     commands += `Nama: ${antrian.nama}`;
     commands += ESC_POS.FEED_LINE;
-    commands += `NIK: ${antrian.nik}`;
+    commands += `No HP: ${antrian.no_hp}`;
     commands += ESC_POS.FEED_LINE;
     commands += `Pemeriksaan: ${antrian.jenis_pemeriksaan?.nama || '-'}`;
     commands += ESC_POS.FEED_LINE;
@@ -371,7 +389,7 @@ class PrintService {
     commands += `Status: ${antrian.status.toUpperCase()}`;
     commands += ESC_POS.FEED_LINE;
     commands += ESC_POS.FEED_LINE;
-    
+
     // Footer
     commands += ESC_POS.ALIGN_CENTER;
     commands += 'Harap simpan tiket ini';
@@ -382,22 +400,17 @@ class PrintService {
     commands += ESC_POS.FEED_LINE;
     commands += ESC_POS.FEED_LINE;
     commands += ESC_POS.FEED_LINE;
-    
+
     // Cut paper
     commands += ESC_POS.CUT_PAPER;
-    
+
     return commands;
   }
 
   // Print to thermal printer
-  async printThermal(antrian: AntrianData, printerName?: string): Promise<void> {
-    try {
-      // Use API endpoint for thermal printing
-      await apiService.print.printThermal(antrian.id, printerName);
-    } catch (error) {
-      console.error('Failed to print to thermal printer:', error);
-      throw error;
-    }
+  async printThermal(antrian: AntrianData, _printerName?: string): Promise<void> {
+    // Tanpa backend, fallback ke browser print
+    await this.printTicket(antrian);
   }
 
   // Auto-print ticket (try thermal first, fallback to browser)
@@ -410,7 +423,7 @@ class PrintService {
       }
     } catch (error) {
       console.warn('Auto-print failed, trying fallback method:', error);
-      
+
       if (preferThermal) {
         // Fallback to browser print
         await this.printTicket(antrian);
@@ -423,13 +436,9 @@ class PrintService {
 
   // Generate PDF ticket
   async generatePDF(antrian: AntrianData): Promise<string> {
-    try {
-      const response = await apiService.print.generateTicket(antrian.id);
-      return response.data.data?.pdf_url || '';
-    } catch (error) {
-      console.error('Failed to generate PDF:', error);
-      throw error;
-    }
+    // Tanpa backend, gunakan print preview browser (user dapat pilih "Save as PDF")
+    await this.printTicket(antrian, A4_PRINT_CONFIG);
+    return '';
   }
 
   // Print multiple tickets
@@ -450,7 +459,6 @@ class PrintService {
     const testAntrian: AntrianData = {
       id: 0,
       nomor_antrian: 'TEST001',
-      nik: '1234567890123456',
       nama: 'Test Patient',
       alamat: 'Test Address',
       no_hp: '081234567890',
@@ -459,11 +467,8 @@ class PrintService {
       status: 'menunggu',
       waktu_daftar: new Date().toISOString(),
       jenis_pemeriksaan: {
-        id: 1,
-        kode: 'TEST',
         nama: 'Test Examination',
         estimasi_waktu: 30,
-        harga: 100000,
       },
     };
 

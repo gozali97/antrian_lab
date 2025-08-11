@@ -1,14 +1,14 @@
-import { useState, useEffect } from 'react';
-import { 
-  Activity, 
-  Clock, 
-  Users, 
-  CheckCircle, 
-  AlertCircle, 
-  Mic, 
-  MicOff, 
-  RefreshCw, 
-  Bell, 
+import { useState, useEffect, useCallback } from 'react';
+import {
+  Activity,
+  Clock,
+  Users,
+  CheckCircle,
+  AlertCircle,
+  Mic,
+  MicOff,
+  RefreshCw,
+  Bell,
   BellOff,
   Play,
   Pause,
@@ -56,12 +56,12 @@ interface PetugasDashboardProps {
   };
 }
 
-export default function PetugasDashboard({ 
-  queues, 
-  stats, 
+export default function PetugasDashboard({
+  queues,
+  stats,
   currentQueue,
   myCounter,
-  user 
+  user
 }: PetugasDashboardProps) {
   const [isAutoRefresh, setIsAutoRefresh] = useState(true);
   const [isSoundEnabled, setIsSoundEnabled] = useState(true);
@@ -69,89 +69,9 @@ export default function PetugasDashboard({
   const [selectedQueue, setSelectedQueue] = useState<QueueItem | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
 
-  // Mock data untuk demo
-  const mockStats: DashboardStats = {
-    totalToday: 47,
-    waiting: 12,
-    inProgress: 3,
-    completed: 32,
-    myQueue: 8,
-    avgServiceTime: 12
-  };
-
-  const mockQueues: QueueItem[] = [
-    {
-      id: '1',
-      queue_number: 'A001',
-      patient_name: 'Ahmad Wijaya',
-      patient_phone: '081234567890',
-      lab_type: 'Darah Lengkap',
-      registration_time: '2024-01-15 08:30:00',
-      estimated_time: '2024-01-15 09:00:00',
-      status: 'menunggu',
-      counter: 1
-    },
-    {
-      id: '2',
-      queue_number: 'A002',
-      patient_name: 'Siti Nurhaliza',
-      patient_phone: '081234567891',
-      lab_type: 'Urine Lengkap',
-      registration_time: '2024-01-15 08:45:00',
-      estimated_time: '2024-01-15 09:15:00',
-      status: 'dipanggil',
-      counter: 1
-    },
-    {
-      id: '3',
-      queue_number: 'A003',
-      patient_name: 'Budi Santoso',
-      patient_phone: '081234567892',
-      lab_type: 'Kimia Darah',
-      registration_time: '2024-01-15 09:00:00',
-      estimated_time: '2024-01-15 09:30:00',
-      status: 'sedang_dilayani',
-      counter: 1
-    },
-    {
-      id: '4',
-      queue_number: 'A004',
-      patient_name: 'Dewi Lestari',
-      patient_phone: '081234567893',
-      lab_type: 'Mikrobiologi',
-      registration_time: '2024-01-15 09:15:00',
-      estimated_time: '2024-01-15 09:45:00',
-      status: 'menunggu',
-      counter: 1
-    },
-    {
-      id: '5',
-      queue_number: 'A005',
-      patient_name: 'Eko Prasetyo',
-      patient_phone: '081234567894',
-      lab_type: 'Darah Lengkap',
-      registration_time: '2024-01-15 09:30:00',
-      estimated_time: '2024-01-15 10:00:00',
-      status: 'menunggu',
-      counter: 1
-    }
-  ];
-
-  const mockCurrentQueue: QueueItem = {
-    id: '3',
-    queue_number: 'A003',
-    patient_name: 'Budi Santoso',
-    patient_phone: '081234567892',
-    lab_type: 'Kimia Darah',
-    registration_time: '2024-01-15 09:00:00',
-    estimated_time: '2024-01-15 09:30:00',
-    status: 'sedang_dilayani',
-    counter: 1
-  };
-
-  const dashboardStats = stats || mockStats;
-  const queueData = queues || mockQueues;
-  const activeQueue = currentQueue || mockCurrentQueue;
+  const dashboardStats = stats || { totalToday: 0, waiting: 0, inProgress: 0, completed: 0, myQueue: 0, avgServiceTime: 0 };
+  const queueData = queues || [];
+  const activeQueue = currentQueue || null;
   const counter = myCounter || 1;
 
   // Update current time every second
@@ -163,69 +83,139 @@ export default function PetugasDashboard({
     return () => clearInterval(timer);
   }, []);
 
-  // Auto refresh data
+  // Auto refresh data with useCallback to prevent infinite loop
+  const refreshData = useCallback(() => {
+    router.reload({ only: ['queues', 'stats', 'currentQueue'] });
+  }, []);
+
   useEffect(() => {
     if (!isAutoRefresh) return;
 
-    const interval = setInterval(() => {
-      router.reload({ only: ['queues', 'stats', 'currentQueue'] });
-    }, 30000); // Refresh every 30 seconds
+    const interval = setInterval(refreshData, 30000); // Refresh every 30 seconds
 
     return () => clearInterval(interval);
-  }, [isAutoRefresh]);
+  }, [isAutoRefresh, refreshData]);
 
   const handleCallQueue = async (queueId: string) => {
     setIsCallActive(true);
-    
+
     try {
-      await router.patch(`/petugas/queue/${queueId}/call`, {
-        counter: counter
-      });
-      
-      if (isSoundEnabled) {
-        // Play call sound
+      // Find the queue item to get patient info for voice announcement
+      const queueItem = queueData.find(q => q.id === queueId);
+
+      if (queueItem && isSoundEnabled) {
+        // Use Google Text-to-Speech for voice announcement
+        const announcement = `Nomor antrian ${queueItem.queue_number}, atas nama ${queueItem.patient_name}, silakan menuju ke counter ${counter}`;
+
+        // Check if browser supports Speech Synthesis
+        if ('speechSynthesis' in window) {
+          const utterance = new SpeechSynthesisUtterance(announcement);
+          utterance.lang = 'id-ID'; // Indonesian language
+          utterance.rate = 0.8; // Slightly slower speech
+          utterance.pitch = 1;
+          utterance.volume = 1;
+
+          // Try to use Indonesian voice if available
+          const voices = speechSynthesis.getVoices();
+          const indonesianVoice = voices.find(voice =>
+            voice.lang.includes('id') || voice.name.includes('Indonesian')
+          );
+
+          if (indonesianVoice) {
+            utterance.voice = indonesianVoice;
+          }
+
+          speechSynthesis.speak(utterance);
+        }
+
+        // Also play notification sound
         const audio = new Audio('/sounds/call-notification.mp3');
         audio.play().catch(console.error);
       }
-    } finally {
+
+      // Use Inertia router to call the queue
+      router.post(`/antrian/${queueId}/panggil`, {
+        petugas_id: user?.id,
+        counter: counter
+      }, {
+        preserveState: true,
+        preserveScroll: true,
+        onSuccess: () => {
+          // Refresh data to show updated status
+          router.reload({ only: ['queues', 'stats', 'currentQueue'] });
+        },
+        onError: (errors) => {
+          console.error('Error calling queue:', errors);
+          alert('Gagal memanggil antrian');
+        },
+        onFinish: () => {
+          setIsCallActive(false);
+        }
+      });
+    } catch (error) {
+      console.error('Error calling queue:', error);
+      alert(`Gagal memanggil antrian: ${error instanceof Error ? error.message : 'Unknown error'}`);
       setIsCallActive(false);
     }
   };
 
-  const handleStartService = async (queueId: string) => {
-    try {
-      await router.patch(`/petugas/queue/${queueId}/start`);
-    } catch (error) {
-      console.error('Failed to start service:', error);
-    }
+  const handleStartService = (queueId: string) => {
+    router.post(`/antrian/${queueId}/mulai-layanan`, {
+      petugas_id: user?.id
+    }, {
+      preserveState: true,
+      preserveScroll: true,
+      onSuccess: () => {
+        router.reload({ only: ['queues', 'stats', 'currentQueue'] });
+      },
+      onError: (errors) => {
+        console.error('Failed to start service:', errors);
+        alert('Gagal memulai layanan');
+      }
+    });
   };
 
-  const handleCompleteService = async (queueId: string) => {
-    try {
-      await router.patch(`/petugas/queue/${queueId}/complete`);
-    } catch (error) {
-      console.error('Failed to complete service:', error);
-    }
+  const handleCompleteService = (queueId: string) => {
+    router.post(`/antrian/${queueId}/selesai-layanan`, {
+      petugas_id: user?.id,
+      catatan: ''
+    }, {
+      preserveState: true,
+      preserveScroll: true,
+      onSuccess: () => {
+        router.reload({ only: ['queues', 'stats', 'currentQueue'] });
+      },
+      onError: (errors) => {
+        console.error('Failed to complete service:', errors);
+        alert('Gagal menyelesaikan layanan');
+      }
+    });
   };
 
-  const handleSkipQueue = async (queueId: string) => {
-    try {
-      await router.patch(`/petugas/queue/${queueId}/skip`);
-    } catch (error) {
-      console.error('Failed to skip queue:', error);
-    }
+  const handleSkipQueue = (queueId: string) => {
+    router.post(`/antrian/${queueId}/batal`, {}, {
+      preserveState: true,
+      preserveScroll: true,
+      onSuccess: () => {
+        router.reload({ only: ['queues', 'stats', 'currentQueue'] });
+      },
+      onError: (errors) => {
+        console.error('Failed to skip queue:', errors);
+        alert('Gagal membatalkan antrian');
+      }
+    });
   };
 
   const getNextQueue = () => {
-    return queueData.find(queue => 
-      queue.status === 'menunggu' && 
+    return queueData.find(queue =>
+      queue.status === 'menunggu' &&
       (queue.counter === counter || !queue.counter)
     );
   };
 
   const getMyQueues = () => {
-    return queueData.filter(queue => 
-      queue.counter === counter && 
+    return queueData.filter(queue =>
+      queue.counter === counter &&
       ['menunggu', 'dipanggil', 'sedang_dilayani'].includes(queue.status)
     );
   };
@@ -251,33 +241,26 @@ export default function PetugasDashboard({
   const myQueues = getMyQueues();
 
   return (
-    <PetugasLayout 
-      title="Dashboard Petugas" 
+    <PetugasLayout
+      title="Dashboard Petugas"
       description="Panel kontrol untuk petugas laboratorium"
     >
-      <div className="space-y-6">
+      <div className="space-y-8">
         {/* Header */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">
-              Dashboard Petugas
-            </h1>
-            <div className="flex items-center space-x-4 mt-2 text-sm text-gray-600">
-              <div className="flex items-center">
-                <Calendar className="h-4 w-4 mr-1" />
-                {formatDate(currentTime)}
-              </div>
-              <div className="flex items-center">
-                <Timer className="h-4 w-4 mr-1" />
-                {formatTime(currentTime)}
-              </div>
-              <div className="flex items-center">
-                <User className="h-4 w-4 mr-1" />
-                Counter {counter}
-              </div>
+        <div className="bg-white rounded-lg shadow-sm p-6">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between">
+            <div className="mb-4 lg:mb-0">
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">
+                Dashboard Petugas
+              </h2>
+              <p className="text-gray-600 mb-1">
+                Selamat datang, {user?.name || 'Petugas'}! Hari ini {formatDate(currentTime)}
+              </p>
+              <p className="text-sm text-gray-500">
+                Counter: {counter} | Waktu: {formatTime(currentTime)}
+              </p>
             </div>
-          </div>
-          
+
           <div className="flex items-center space-x-3 mt-4 lg:mt-0">
             <button
               onClick={() => setIsSoundEnabled(!isSoundEnabled)}
@@ -294,7 +277,7 @@ export default function PetugasDashboard({
               )}
               {isSoundEnabled ? 'Suara On' : 'Suara Off'}
             </button>
-            
+
             <button
               onClick={() => setIsAutoRefresh(!isAutoRefresh)}
               className={`inline-flex items-center px-3 py-2 rounded-lg text-sm font-medium transition-colors ${
@@ -306,11 +289,12 @@ export default function PetugasDashboard({
               <RefreshCw className={`h-4 w-4 mr-2 ${isAutoRefresh ? 'animate-spin' : ''}`} />
               Auto Refresh
             </button>
+            </div>
           </div>
         </div>
 
         {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
           <div className="bg-white rounded-lg shadow p-6">
             <div className="flex items-center">
               <div className="p-2 bg-blue-100 rounded-lg">
@@ -322,7 +306,7 @@ export default function PetugasDashboard({
               </div>
             </div>
           </div>
-          
+
           <div className="bg-white rounded-lg shadow p-6">
             <div className="flex items-center">
               <div className="p-2 bg-yellow-100 rounded-lg">
@@ -334,7 +318,7 @@ export default function PetugasDashboard({
               </div>
             </div>
           </div>
-          
+
           <div className="bg-white rounded-lg shadow p-6">
             <div className="flex items-center">
               <div className="p-2 bg-orange-100 rounded-lg">
@@ -346,7 +330,7 @@ export default function PetugasDashboard({
               </div>
             </div>
           </div>
-          
+
           <div className="bg-white rounded-lg shadow p-6">
             <div className="flex items-center">
               <div className="p-2 bg-green-100 rounded-lg">
@@ -358,7 +342,7 @@ export default function PetugasDashboard({
               </div>
             </div>
           </div>
-          
+
           <div className="bg-white rounded-lg shadow p-6">
             <div className="flex items-center">
               <div className="p-2 bg-purple-100 rounded-lg">
@@ -370,7 +354,7 @@ export default function PetugasDashboard({
               </div>
             </div>
           </div>
-          
+
           <div className="bg-white rounded-lg shadow p-6">
             <div className="flex items-center">
               <div className="p-2 bg-indigo-100 rounded-lg">
@@ -384,7 +368,7 @@ export default function PetugasDashboard({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
           {/* Current Queue */}
           <div className="lg:col-span-1">
             <div className="bg-white rounded-lg shadow">
@@ -393,7 +377,7 @@ export default function PetugasDashboard({
                   Antrian Aktif
                 </h3>
               </div>
-              
+
               <div className="p-6">
                 {activeQueue ? (
                   <div className="space-y-4">
@@ -403,18 +387,18 @@ export default function PetugasDashboard({
                       </div>
                       <StatusBadge status={activeQueue.status} size="lg" />
                     </div>
-                    
+
                     <div className="space-y-3">
                       <div>
                         <label className="block text-sm font-medium text-gray-700">Nama Pasien</label>
                         <p className="text-gray-900">{activeQueue.patient_name}</p>
                       </div>
-                      
+
                       <div>
                         <label className="block text-sm font-medium text-gray-700">Jenis Pemeriksaan</label>
                         <p className="text-gray-900">{activeQueue.lab_type}</p>
                       </div>
-                      
+
                       <div>
                         <label className="block text-sm font-medium text-gray-700">Waktu Daftar</label>
                         <p className="text-gray-900">
@@ -422,7 +406,7 @@ export default function PetugasDashboard({
                         </p>
                       </div>
                     </div>
-                    
+
                     <div className="space-y-2">
                       {activeQueue.status === 'dipanggil' && (
                         <button
@@ -433,7 +417,7 @@ export default function PetugasDashboard({
                           Mulai Layanan
                         </button>
                       )}
-                      
+
                       {activeQueue.status === 'sedang_dilayani' && (
                         <button
                           onClick={() => handleCompleteService(activeQueue.id)}
@@ -443,7 +427,7 @@ export default function PetugasDashboard({
                           Selesai
                         </button>
                       )}
-                      
+
                       <button
                         onClick={() => handleSkipQueue(activeQueue.id)}
                         className="w-full inline-flex items-center justify-center px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
@@ -471,7 +455,7 @@ export default function PetugasDashboard({
                   Antrian Selanjutnya
                 </h3>
               </div>
-              
+
               <div className="p-6">
                 {nextQueue ? (
                   <div className="space-y-4">
@@ -481,18 +465,18 @@ export default function PetugasDashboard({
                       </div>
                       <StatusBadge status={nextQueue.status} size="lg" />
                     </div>
-                    
+
                     <div className="space-y-3">
                       <div>
                         <label className="block text-sm font-medium text-gray-700">Nama Pasien</label>
                         <p className="text-gray-900">{nextQueue.patient_name}</p>
                       </div>
-                      
+
                       <div>
                         <label className="block text-sm font-medium text-gray-700">Jenis Pemeriksaan</label>
                         <p className="text-gray-900">{nextQueue.lab_type}</p>
                       </div>
-                      
+
                       <div>
                         <label className="block text-sm font-medium text-gray-700">Estimasi Waktu</label>
                         <p className="text-gray-900">
@@ -500,7 +484,7 @@ export default function PetugasDashboard({
                         </p>
                       </div>
                     </div>
-                    
+
                     <button
                       onClick={() => handleCallQueue(nextQueue.id)}
                       disabled={isCallActive}
@@ -532,7 +516,7 @@ export default function PetugasDashboard({
                   Aksi Cepat
                 </h3>
               </div>
-              
+
               <div className="p-6 space-y-3">
                 <button
                   onClick={() => router.visit('/petugas/pemanggilan')}
@@ -541,7 +525,7 @@ export default function PetugasDashboard({
                   <Mic className="h-5 w-5 mr-2" />
                   Pemanggilan
                 </button>
-                
+
                 <button
                   onClick={() => router.visit('/petugas/input-hasil')}
                   className="w-full inline-flex items-center justify-center px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
@@ -549,7 +533,7 @@ export default function PetugasDashboard({
                   <CheckCircle className="h-5 w-5 mr-2" />
                   Input Hasil
                 </button>
-                
+
                 <button
                   onClick={() => router.reload()}
                   className="w-full inline-flex items-center justify-center px-4 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
@@ -569,7 +553,7 @@ export default function PetugasDashboard({
               Antrian Counter {counter}
             </h3>
           </div>
-          
+
           <div className="p-6">
             {myQueues.length > 0 ? (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

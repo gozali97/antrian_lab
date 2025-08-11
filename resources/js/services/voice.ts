@@ -1,4 +1,4 @@
-import { apiService } from './api';
+// Voice service without API dependency
 
 // Voice configuration
 export interface VoiceConfig {
@@ -58,7 +58,7 @@ class VoiceService {
     };
 
     updateVoices();
-    
+
     // Some browsers load voices asynchronously
     if (this.voices.length === 0) {
       this.synthesis.onvoiceschanged = updateVoices;
@@ -67,8 +67,8 @@ class VoiceService {
 
   // Get available voices for Indonesian
   getIndonesianVoices(): SpeechSynthesisVoice[] {
-    return this.voices.filter(voice => 
-      voice.lang.startsWith('id') || 
+    return this.voices.filter(voice =>
+      voice.lang.startsWith('id') ||
       voice.lang.startsWith('ID') ||
       voice.name.toLowerCase().includes('indonesia')
     );
@@ -91,60 +91,51 @@ class VoiceService {
     }
 
     const finalConfig = { ...this.config, ...config };
-    
+
     return new Promise((resolve, reject) => {
       const utterance = new SpeechSynthesisUtterance(text);
-      
+
       // Find appropriate voice
       const voice = this.voices.find(v => v.name === finalConfig.voice) ||
                    this.getIndonesianVoices()[0] ||
                    this.voices[0];
-      
+
       if (voice) {
         utterance.voice = voice;
       }
-      
+
       utterance.lang = finalConfig.language;
       utterance.rate = finalConfig.speed;
       utterance.pitch = finalConfig.pitch;
       utterance.volume = finalConfig.volume;
-      
+
       utterance.onend = () => resolve();
       utterance.onerror = (event) => reject(new Error(`Speech synthesis error: ${event.error}`));
-      
+
       // Cancel any ongoing speech
       this.synthesis!.cancel();
-      
+
       // Start speaking
       this.synthesis!.speak(utterance);
     });
   }
 
-  // Generate announcement using Google TTS API
-  async generateAnnouncement(data: {
+  // Generate announcement using local browser TTS only (tanpa API)
+  async generateAnnouncement(_data: {
     nomor_antrian: string;
     counter: string;
     nama?: string;
     template?: keyof typeof VOICE_TEMPLATES;
   }): Promise<string> {
-    try {
-      const response = await apiService.voice.generateAnnouncement({
-        nomor_antrian: data.nomor_antrian,
-        counter: data.counter,
-        nama: data.nama,
-      });
-      
-      return response.data.data?.audio_url || '';
-    } catch (error) {
-      console.error('Failed to generate announcement:', error);
-      throw error;
-    }
+    // Tidak menggunakan API eksternal dalam mode Inertia-only
+    return '';
   }
 
   // Play announcement from URL
   async playAnnouncement(audioUrl: string): Promise<void> {
     try {
-      await apiService.voice.playAnnouncement(audioUrl);
+      const audio = new Audio(audioUrl);
+      await audio.play();
     } catch (error) {
       console.error('Failed to play announcement:', error);
       throw error;
@@ -159,21 +150,14 @@ class VoiceService {
     useGoogleTTS?: boolean;
   }): Promise<void> {
     try {
-      if (data.useGoogleTTS) {
-        // Use Google TTS API
-        const audioUrl = await this.generateAnnouncement(data);
-        await this.playAnnouncement(audioUrl);
-      } else {
-        // Use browser speech synthesis
-        const template = data.nama ? VOICE_TEMPLATES.CALL_PATIENT : VOICE_TEMPLATES.CALL_PATIENT_SIMPLE;
-        const text = this.formatTemplate(template, {
-          nomor: data.nomor_antrian,
-          nama: data.nama || '',
-          counter: data.counter,
-        });
-        
-        await this.speakText(text);
-      }
+      // Gunakan browser speech synthesis secara default (tanpa API)
+      const template = data.nama ? VOICE_TEMPLATES.CALL_PATIENT : VOICE_TEMPLATES.CALL_PATIENT_SIMPLE;
+      const text = this.formatTemplate(template, {
+        nomor: data.nomor_antrian,
+        nama: data.nama || '',
+        counter: data.counter,
+      });
+      await this.speakText(text);
     } catch (error) {
       console.error('Failed to announce patient:', error);
       throw error;
@@ -194,7 +178,7 @@ class VoiceService {
     const text = this.formatTemplate(VOICE_TEMPLATES.QUEUE_STATUS, {
       jumlah: totalWaiting.toString(),
     });
-    
+
     try {
       await this.speakText(text);
     } catch (error) {
@@ -258,13 +242,25 @@ export const useVoice = () => {
     const capabilities = voiceService.getCapabilities();
     setIsSupported(capabilities.browserTTS);
     setVoices(voiceService.getIndonesianVoices());
-    
-    // Update speaking status periodically
-    const interval = setInterval(() => {
-      setIsSpeaking(voiceService.isSpeaking());
-    }, 100);
 
-    return () => clearInterval(interval);
+    // Update speaking status using speech synthesis events
+    const updateSpeakingStatus = () => {
+      setIsSpeaking(voiceService.isSpeaking());
+    };
+
+    // Listen to speech synthesis events if available
+    if (window.speechSynthesis) {
+      window.speechSynthesis.addEventListener('voiceschanged', updateSpeakingStatus);
+    }
+
+    // Initial status check
+    updateSpeakingStatus();
+
+    return () => {
+      if (window.speechSynthesis) {
+        window.speechSynthesis.removeEventListener('voiceschanged', updateSpeakingStatus);
+      }
+    };
   }, []);
 
   const speak = useCallback(async (text: string, customConfig?: Partial<VoiceConfig>) => {

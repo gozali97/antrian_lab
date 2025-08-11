@@ -1,15 +1,14 @@
 import { useState } from 'react';
 import { useForm } from '@inertiajs/react';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  User, 
-  Calendar, 
-  Stethoscope, 
+import {
+  ChevronLeft,
+  ChevronRight,
+  User,
+  Calendar,
+  Stethoscope,
   CheckCircle,
   AlertCircle,
   Clock,
-  MapPin
 } from 'lucide-react';
 import PublicLayout from '@/layouts/PublicLayout';
 
@@ -27,13 +26,14 @@ interface DaftarAntrianProps {
 }
 
 interface AntrianFormData {
-  nama_pasien: string;
-  no_telepon: string;
+  nik: string;
+  nama: string;
+  no_hp: string;
   tanggal_lahir: string;
   jenis_kelamin: 'L' | 'P' | '';
   alamat: string;
   jenis_pemeriksaan_id: number | null | '';
-  catatan?: string;
+  keluhan?: string;
   [key: string]: any;
 }
 
@@ -46,15 +46,16 @@ const steps = [
 export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) {
   const [currentStep, setCurrentStep] = useState(1);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  
-  const { data, setData, post, processing } = useForm({
-    nama_pasien: '',
-    no_telepon: '',
+
+  const { data, setData, post, processing } = useForm<AntrianFormData>({
+    nik: '',
+    nama: '',
+    no_hp: '',
     tanggal_lahir: '',
     jenis_kelamin: '',
     alamat: '',
     jenis_pemeriksaan_id: null,
-    catatan: ''
+    keluhan: ''
   });
 
   // Mock data jika tidak ada dari props
@@ -91,22 +92,26 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
     }
   ];
 
-  const jenisLab = jenisPemeriksaan || defaultJenisPemeriksaan;
+  const jenisLab = (jenisPemeriksaan && jenisPemeriksaan.length > 0)
+    ? jenisPemeriksaan
+    : defaultJenisPemeriksaan;
   const selectedLab = jenisLab.find(lab => lab.id === data.jenis_pemeriksaan_id);
 
   const validateStep = (step: number): boolean => {
     const newErrors: Record<string, string> = {};
 
     if (step === 1) {
-      if (!data.nama_pasien.trim()) newErrors.nama_pasien = 'Nama pasien wajib diisi';
-      if (!data.no_telepon.trim()) newErrors.no_telepon = 'Nomor telepon wajib diisi';
+      if (!data.nik.trim()) newErrors.nik = 'NIK wajib diisi';
+      if (!/^\d{16}$/.test(data.nik)) newErrors.nik = 'NIK harus 16 digit angka';
+      if (!data.nama.trim()) newErrors.nama = 'Nama pasien wajib diisi';
+      if (!data.no_hp.trim()) newErrors.no_hp = 'Nomor HP wajib diisi';
       if (!data.tanggal_lahir) newErrors.tanggal_lahir = 'Tanggal lahir wajib diisi';
       if (!data.jenis_kelamin) newErrors.jenis_kelamin = 'Jenis kelamin wajib dipilih';
       if (!data.alamat.trim()) newErrors.alamat = 'Alamat wajib diisi';
-      
+
       // Validate phone number format
-      if (data.no_telepon && !/^[0-9+\-\s()]+$/.test(data.no_telepon)) {
-        newErrors.no_telepon = 'Format nomor telepon tidak valid';
+      if (data.no_hp && !/^[0-9+\-\s()]+$/.test(data.no_hp)) {
+        newErrors.no_hp = 'Format nomor HP tidak valid';
       }
     }
 
@@ -171,8 +176,8 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                 <div key={step.id} className="flex items-center">
                   <div className={`
                     flex items-center justify-center w-10 h-10 rounded-full border-2 transition-colors
-                    ${currentStep >= step.id 
-                      ? 'bg-blue-600 border-blue-600 text-white' 
+                    ${currentStep >= step.id
+                      ? 'bg-blue-600 border-blue-600 text-white'
                       : 'border-gray-300 text-gray-500'
                     }
                   `}>
@@ -182,7 +187,7 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                       <span className="text-sm font-medium">{step.id}</span>
                     )}
                   </div>
-                  
+
                   <div className="ml-3 hidden sm:block">
                     <div className={`text-sm font-medium ${
                       currentStep >= step.id ? 'text-blue-600' : 'text-gray-500'
@@ -191,7 +196,7 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                     </div>
                     <div className="text-xs text-gray-500">{step.description}</div>
                   </div>
-                  
+
                   {index < steps.length - 1 && (
                     <div className={`
                       w-12 h-0.5 mx-4 transition-colors
@@ -215,39 +220,60 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="md:col-span-2">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        NIK (16 digit) *
+                      </label>
+                      <input
+                        type="text"
+                        value={data.nik}
+                        onChange={(e) => {
+                          const cleaned = e.target.value.replace(/[^0-9]/g, '');
+                          setData((prev: AntrianFormData) => ({ ...prev, nik: cleaned }));
+                        }}
+                        maxLength={16}
+                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
+                          errors.nik ? 'border-red-500' : 'border-gray-300'
+                        }`}
+                        placeholder="Masukkan NIK 16 digit"
+                      />
+                      {errors.nik && (
+                        <p className="mt-1 text-sm text-red-600">{errors.nik}</p>
+                      )}
+                    </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
                         Nama Lengkap *
                       </label>
                       <input
                         type="text"
-                        value={data.nama_pasien}
-                        onChange={(e) => setData('nama_pasien', e.target.value)}
+                        value={data.nama}
+                        onChange={(e) => setData((prev: AntrianFormData) => ({ ...prev, nama: e.target.value }))}
                         className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                          errors.nama_pasien ? 'border-red-500' : 'border-gray-300'
+                          errors.nama ? 'border-red-500' : 'border-gray-300'
                         }`}
                         placeholder="Masukkan nama lengkap"
                       />
-                      {errors.nama_pasien && (
-                        <p className="mt-1 text-sm text-red-600">{errors.nama_pasien}</p>
+                      {errors.nama && (
+                        <p className="mt-1 text-sm text-red-600">{errors.nama}</p>
                       )}
                     </div>
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Nomor Telepon *
+                        Nomor HP *
                       </label>
                       <input
                         type="tel"
-                        value={data.no_telepon}
-                        onChange={(e) => setData('no_telepon', e.target.value)}
+                        value={data.no_hp}
+                        onChange={(e) => setData((prev: AntrianFormData) => ({ ...prev, no_hp: e.target.value }))}
                         className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
-                          errors.no_telepon ? 'border-red-500' : 'border-gray-300'
+                          errors.no_hp ? 'border-red-500' : 'border-gray-300'
                         }`}
                         placeholder="08xxxxxxxxxx"
                       />
-                      {errors.no_telepon && (
-                        <p className="mt-1 text-sm text-red-600">{errors.no_telepon}</p>
+                      {errors.no_hp && (
+                        <p className="mt-1 text-sm text-red-600">{errors.no_hp}</p>
                       )}
                     </div>
 
@@ -258,7 +284,7 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                       <input
                         type="date"
                         value={data.tanggal_lahir}
-                        onChange={(e) => setData('tanggal_lahir', e.target.value)}
+                        onChange={(e) => setData((prev: AntrianFormData) => ({ ...prev, tanggal_lahir: e.target.value }))}
                         className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
                           errors.tanggal_lahir ? 'border-red-500' : 'border-gray-300'
                         }`}
@@ -274,7 +300,7 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                       </label>
                       <select
                         value={data.jenis_kelamin}
-                        onChange={(e) => setData('jenis_kelamin', e.target.value as 'L' | 'P')}
+                        onChange={(e) => setData((prev: AntrianFormData) => ({ ...prev, jenis_kelamin: e.target.value as 'L' | 'P' }))}
                         className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
                           errors.jenis_kelamin ? 'border-red-500' : 'border-gray-300'
                         }`}
@@ -290,12 +316,12 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
                       Alamat *
                     </label>
                     <textarea
                       value={data.alamat}
-                      onChange={(e) => setData('alamat', e.target.value)}
+                      onChange={(e) => setData((prev: AntrianFormData) => ({ ...prev, alamat: e.target.value }))}
                       rows={3}
                       className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${
                         errors.alamat ? 'border-red-500' : 'border-gray-300'
@@ -318,24 +344,29 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {jenisLab.length === 0 && (
+                      <div className="text-sm text-gray-500 col-span-2">
+                        Tidak ada jenis pemeriksaan aktif. Silakan hubungi admin.
+                      </div>
+                    )}
                     {jenisLab.map((lab) => (
                       <div
                         key={lab.id}
                         className={`
                           border-2 rounded-lg p-4 cursor-pointer transition-all hover:shadow-md
-                          ${data.jenis_pemeriksaan_id === lab.id 
-                            ? 'border-blue-500 bg-blue-50' 
+                          ${data.jenis_pemeriksaan_id === lab.id
+                            ? 'border-blue-500 bg-blue-50'
                             : 'border-gray-200 hover:border-gray-300'
                           }
                         `}
-                        onClick={() => setData('jenis_pemeriksaan_id', lab.id as any)}
+                        onClick={() => setData((prev: AntrianFormData) => ({ ...prev, jenis_pemeriksaan_id: lab.id }))}
                       >
                         <div className="flex items-start justify-between mb-3">
                           <h3 className="font-semibold text-gray-900">{lab.nama}</h3>
                           <div className={`
                             w-5 h-5 rounded-full border-2 flex items-center justify-center
-                            ${data.jenis_pemeriksaan_id === lab.id 
-                              ? 'border-blue-500 bg-blue-500' 
+                            ${data.jenis_pemeriksaan_id === lab.id
+                              ? 'border-blue-500 bg-blue-500'
                               : 'border-gray-300'
                             }
                           `}>
@@ -344,9 +375,9 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                             )}
                           </div>
                         </div>
-                        
+
                         <p className="text-sm text-gray-600 mb-3">{lab.deskripsi}</p>
-                        
+
                         <div className="flex items-center justify-between text-sm">
                           <div className="flex items-center text-gray-500">
                             <Clock className="h-4 w-4 mr-1" />
@@ -356,7 +387,7 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                             {formatCurrency(lab.harga)}
                           </div>
                         </div>
-                        
+
                         {lab.persyaratan && (
                           <div className="mt-2 p-2 bg-yellow-50 rounded text-xs text-yellow-800">
                             <AlertCircle className="h-3 w-3 inline mr-1" />
@@ -373,14 +404,14 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Catatan Tambahan (Opsional)
+                      Keluhan / Catatan (Opsional)
                     </label>
                     <textarea
-                      value={data.catatan}
-                      onChange={(e) => setData('catatan', e.target.value)}
+                      value={data.keluhan || ''}
+                      onChange={(e) => setData((prev: AntrianFormData) => ({ ...prev, keluhan: e.target.value }))}
                       rows={3}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                      placeholder="Catatan khusus atau keluhan yang ingin disampaikan"
+                      placeholder="Keluhan khusus yang ingin disampaikan"
                     />
                   </div>
                 </div>
@@ -399,11 +430,11 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                       <div>
                         <span className="text-gray-600">Nama:</span>
-                        <span className="ml-2 font-medium">{data.nama_pasien}</span>
+                        <span className="ml-2 font-medium">{data.nama}</span>
                       </div>
                       <div>
                         <span className="text-gray-600">Telepon:</span>
-                        <span className="ml-2 font-medium">{data.no_telepon}</span>
+                        <span className="ml-2 font-medium">{data.no_hp}</span>
                       </div>
                       <div>
                         <span className="text-gray-600">Tanggal Lahir:</span>
@@ -453,10 +484,10 @@ export default function DaftarAntrian({ jenisPemeriksaan }: DaftarAntrianProps) 
                     </div>
                   )}
 
-                  {data.catatan && (
+                  {data.keluhan && (
                     <div className="bg-gray-50 rounded-lg p-6">
                       <h3 className="font-semibold text-gray-900 mb-2">Catatan</h3>
-                      <p className="text-sm text-gray-700">{data.catatan}</p>
+                      <p className="text-sm text-gray-700">{data.keluhan}</p>
                     </div>
                   )}
 

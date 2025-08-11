@@ -52,14 +52,25 @@ const sizeConfig = {
   }
 };
 
-export default function StatusBadge({ 
-  status, 
-  size = 'md', 
-  showIcon = true 
+export default function StatusBadge({
+  status,
+  size = 'md',
+  showIcon = true
 }: StatusBadgeProps) {
-  const config = statusConfig[status];
-  const sizeStyles = sizeConfig[size];
-  const Icon = config.icon;
+  // Normalisasi status dari backend ke label FE
+  const normalizedStatus = ((): keyof typeof statusConfig => {
+    // status bertipe union FE; tambahkan pengecekan string bebas untuk kasus BE
+    if (status === 'sedang_dilayani' || (status as unknown as string) === 'sedang_diperiksa') return 'sedang_dilayani';
+    if (status === 'dibatalkan' || (status as any) === 'batal') return 'dibatalkan';
+    if (status === 'dipanggil') return 'dipanggil';
+    if (status === 'selesai') return 'selesai';
+    return 'menunggu';
+  })();
+
+  const fallback = { label: 'Status', color: 'bg-gray-100 text-gray-700 border-gray-200', icon: Clock };
+  const config = (statusConfig as any)[normalizedStatus] || fallback;
+  const sizeStyles = (sizeConfig as any)[size] || sizeConfig.md;
+  const Icon = config.icon || Clock;
 
   return (
     <span className={`

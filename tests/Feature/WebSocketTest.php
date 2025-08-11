@@ -37,16 +37,19 @@ class WebSocketTest extends TestCase
     public function it_broadcasts_antrian_created_event_when_new_antrian_is_created()
     {
         Event::fake();
+        Sanctum::actingAs($this->user);
         
         $antrianData = [
+            'nik' => '1234567890123456',
             'nama' => $this->faker->name,
-            'no_hp' => $this->faker->phoneNumber,
+            'no_hp' => '081234567890',
             'alamat' => $this->faker->address,
             'tanggal_lahir' => $this->faker->date(),
+            'jenis_kelamin' => 'L',
             'jenis_pemeriksaan_id' => $this->jenisPemeriksaan->id
         ];
 
-        $response = $this->postJson('/api/antrian', $antrianData);
+        $response = $this->postJson('/api/v1/antrian', $antrianData);
 
         $response->assertStatus(201);
         
@@ -67,7 +70,7 @@ class WebSocketTest extends TestCase
             'status' => 'menunggu'
         ]);
 
-        $response = $this->postJson("/api/antrian/{$antrian->id}/panggil", [
+        $response = $this->postJson("/api/v1/antrian/{$antrian->id}/panggil", [
             'petugas_id' => $this->user->id,
             'counter' => '1'
         ]);
@@ -92,7 +95,7 @@ class WebSocketTest extends TestCase
             'status' => 'dipanggil'
         ]);
 
-        $response = $this->postJson("/api/antrian/{$antrian->id}/mulai-layanan", [
+        $response = $this->postJson("/api/v1/antrian/{$antrian->id}/mulai-layanan", [
             'petugas_id' => $this->user->id
         ]);
 
@@ -120,7 +123,7 @@ class WebSocketTest extends TestCase
             'catatan' => 'Hasil pemeriksaan dalam batas normal'
         ];
 
-        $response = $this->postJson("/api/antrian/{$antrian->id}/selesai", $hasilData);
+        $response = $this->postJson("/api/v1/antrian/{$antrian->id}/selesai-layanan", $hasilData);
 
         $response->assertStatus(200);
         
@@ -151,23 +154,27 @@ class WebSocketTest extends TestCase
             'socket_id' => '123.456'
         ]);
 
-        $response->assertStatus(403);
+        $response->assertStatus(401);
     }
 
     /** @test */
     public function it_sends_correct_data_structure_in_antrian_created_event()
     {
         Event::fake();
+        Sanctum::actingAs($this->user);
         
         $antrianData = [
+            'nik' => '1234567890123456',
             'nama' => 'John Doe',
             'no_hp' => '081234567890',
             'alamat' => 'Jakarta',
             'tanggal_lahir' => '1990-01-01',
+            'jenis_kelamin' => 'L',
             'jenis_pemeriksaan_id' => $this->jenisPemeriksaan->id
         ];
 
-        $this->postJson('/api/antrian', $antrianData);
+        $response = $this->postJson('/api/v1/antrian', $antrianData);
+        $response->assertStatus(201);
         
         Event::assertDispatched(AntrianCreated::class, function ($event) {
             $broadcastData = $event->broadcastWith();
@@ -198,10 +205,11 @@ class WebSocketTest extends TestCase
             'status' => 'menunggu'
         ]);
 
-        $this->postJson("/api/antrian/{$antrian->id}/panggil", [
+        $response = $this->postJson("/api/v1/antrian/{$antrian->id}/panggil", [
             'petugas_id' => $this->user->id,
             'counter' => 'A1'
         ]);
+        $response->assertStatus(200);
         
         Event::assertDispatched(AntrianCalled::class, function ($event) {
             $broadcastData = $event->broadcastWith();
@@ -227,7 +235,7 @@ class WebSocketTest extends TestCase
             'status' => 'dipanggil'
         ]);
 
-        $this->postJson("/api/antrian/{$antrian->id}/mulai-layanan", [
+        $this->postJson("/api/v1/antrian/{$antrian->id}/mulai-layanan", [
             'petugas_id' => $this->user->id
         ]);
         
@@ -250,16 +258,20 @@ class WebSocketTest extends TestCase
     public function it_broadcasts_to_correct_channel()
     {
         Event::fake();
+        Sanctum::actingAs($this->user);
         
         $antrianData = [
+            'nik' => '1234567890123457',
             'nama' => 'Test User',
             'no_hp' => '081234567890',
             'alamat' => 'Test Address',
             'tanggal_lahir' => '1990-01-01',
+            'jenis_kelamin' => 'L',
             'jenis_pemeriksaan_id' => $this->jenisPemeriksaan->id
         ];
 
-        $this->postJson('/api/antrian', $antrianData);
+        $response = $this->postJson('/api/v1/antrian', $antrianData);
+        $response->assertStatus(201);
         
         Event::assertDispatched(AntrianCreated::class, function ($event) {
             $channels = $event->broadcastOn();
@@ -280,24 +292,28 @@ class WebSocketTest extends TestCase
         
         // Create antrian
         $antrianData = [
+            'nik' => '1234567890123458',
             'nama' => 'Test User',
             'no_hp' => '081234567890',
             'alamat' => 'Test Address',
             'tanggal_lahir' => '1990-01-01',
+            'jenis_kelamin' => 'L',
             'jenis_pemeriksaan_id' => $this->jenisPemeriksaan->id
         ];
         
-        $response = $this->postJson('/api/antrian', $antrianData);
+        $response = $this->postJson('/api/v1/antrian', $antrianData);
+        $response->assertStatus(201);
         $antrian = $response->json('data');
+        $this->assertNotNull($antrian, 'Antrian data should not be null');
         
         // Call antrian
-        $this->postJson("/api/antrian/{$antrian['id']}/panggil", [
+        $this->postJson("/api/v1/antrian/{$antrian['id']}/panggil", [
             'petugas_id' => $this->user->id,
             'counter' => 'A1'
         ]);
         
         // Start service
-        $this->postJson("/api/antrian/{$antrian['id']}/mulai-layanan", [
+        $this->postJson("/api/v1/antrian/{$antrian['id']}/mulai-layanan", [
             'petugas_id' => $this->user->id
         ]);
         

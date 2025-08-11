@@ -1,17 +1,17 @@
 import { useState, useEffect } from 'react';
-import { 
-  Mic, 
-  MicOff, 
-  Volume2, 
-  VolumeX, 
-  RefreshCw, 
-  Search, 
-  Filter, 
-  Phone, 
-  User, 
-  Clock, 
-  AlertCircle, 
-  CheckCircle, 
+import {
+  Mic,
+  MicOff,
+  Volume2,
+  VolumeX,
+  RefreshCw,
+  Search,
+  Filter,
+  Phone,
+  User,
+  Clock,
+  AlertCircle,
+  CheckCircle,
   SkipForward,
   Play,
   Pause,
@@ -25,16 +25,35 @@ import StatusBadge from '@/components/StatusBadge';
 import { router } from '@inertiajs/react';
 import { useWebSocket, useAntrianUpdates } from '@/services/websocket';
 import { useVoice } from '@/services/voice';
-import { apiService, AntrianData } from '@/services/api';
+
+// Define AntrianData interface locally
+interface AntrianData {
+  id: number;
+  nomor_antrian: string;
+  nama: string;
+  no_hp: string;
+  alamat: string;
+  tanggal_lahir: string;
+  jenis_pemeriksaan_id: number;
+  status: string;
+  waktu_daftar: string;
+  waktu_panggil?: string;
+  jenis_pemeriksaan?: {
+    nama: string;
+    estimasi_waktu?: number;
+  };
+}
 
 // Use API types and extend for local display
-interface QueueItem extends Omit<AntrianData, 'nomor_antrian' | 'nama' | 'waktu_daftar'> {
+interface QueueItem extends Omit<AntrianData, 'id' | 'nomor_antrian' | 'nama' | 'waktu_daftar'> {
+  id: string;
   queue_number: string;
   patient_name: string;
   patient_phone: string;
   lab_type: string;
   registration_time: string;
   estimated_time: string;
+  status: 'menunggu' | 'dipanggil' | 'sedang_dilayani' | 'selesai' | 'dibatalkan';
   counter?: number;
   call_count?: number;
   last_called?: string;
@@ -61,11 +80,11 @@ interface PemanggilanProps {
   };
 }
 
-export default function Pemanggilan({ 
-  queues, 
+export default function Pemanggilan({
+  queues,
   myCounter,
   callSettings,
-  user 
+  user
 }: PemanggilanProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -81,7 +100,7 @@ export default function Pemanggilan({
     enableVoiceAnnouncement: true,
     language: 'id'
   });
-  
+
   // WebSocket and Voice integration
   const { isConnected } = useWebSocket();
   const { antrianList, setAntrianList } = useAntrianUpdates();
@@ -98,6 +117,7 @@ export default function Pemanggilan({
       lab_type: item.jenis_pemeriksaan?.nama || 'Unknown',
       registration_time: item.waktu_daftar,
       estimated_time: item.waktu_daftar, // You might want to calculate this
+      status: item.status as 'menunggu' | 'dipanggil' | 'sedang_dilayani' | 'selesai' | 'dibatalkan',
       call_count: 0, // This should come from API
       last_called: item.waktu_panggil,
     }));
@@ -107,28 +127,45 @@ export default function Pemanggilan({
   const queueData = antrianList.length > 0 ? transformQueueData(antrianList) : (queues || []);
   const counter = myCounter || 1;
   const currentSettings = callSettings || settings;
-  
-  // Load initial data
+
+  // Load initial data via Inertia reload
   useEffect(() => {
-    const loadInitialData = async () => {
+    const loadInitialData = () => {
       if (antrianList.length === 0) {
         setLoading(true);
-        try {
-          const response = await apiService.antrian.getAll({ status: 'menunggu,dipanggil,sedang_diperiksa' });
-          if (response.data.success && response.data.data) {
-            setAntrianList(response.data.data.data || []);
+        router.reload({
+          only: ['queues'],
+          preserveUrl: true,
+          onSuccess: (page: any) => {
+            if (page.props.queues) {
+              // Transform server props to antrianList shape expected by hooks
+              const list = (page.props.queues as any[]).map((q) => ({
+                id: parseInt(q.id),
+                nomor_antrian: q.nomor_antrian,
+                nama: q.nama,
+                no_hp: q.no_hp,
+                alamat: q.alamat,
+                tanggal_lahir: q.tanggal_lahir,
+                jenis_pemeriksaan_id: q.jenis_pemeriksaan_id,
+                status: q.status,
+                waktu_daftar: q.waktu_daftar,
+                waktu_panggil: q.waktu_panggil,
+              }));
+              setAntrianList(list);
+            }
+            setLoading(false);
+          },
+          onError: (error: any) => {
+            console.error('Failed to load initial data:', error);
+            setLoading(false);
           }
-        } catch (error) {
-          console.error('Failed to load initial data:', error);
-        } finally {
-          setLoading(false);
-        }
+        });
       }
     };
 
     loadInitialData();
   }, [antrianList.length, setAntrianList]);
-  
+
   // Update voice configuration when settings change
   useEffect(() => {
     updateConfig({
@@ -139,53 +176,75 @@ export default function Pemanggilan({
 
   // Filter queues
   const filteredQueues = queueData.filter(queue => {
-    const matchesSearch = queue.queue_number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         queue.patient_name.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesStatus = statusFilter === 'all' || queue.status === statusFilter;
+    const qNum = (queue.queue_number ?? '').toString().toLowerCase();
+    const pName = (queue.patient_name ?? '').toString().toLowerCase();
+    const search = (searchTerm ?? '').toString().toLowerCase();
+
+    const matchesSearch = qNum.includes(search) || pName.includes(search);
+    const matchesStatus = statusFilter === 'all' || (queue.status ?? '') === statusFilter;
     const matchesCounter = queue.counter === counter || !queue.counter;
-    
+
     return matchesSearch && matchesStatus && matchesCounter;
   });
 
   // Auto refresh data
   useEffect(() => {
     const interval = setInterval(() => {
-      router.reload({ only: ['queues'] });
+      router.reload({ only: ['queues'], preserveUrl: true });
     }, 15000); // Refresh every 15 seconds
 
     return () => clearInterval(interval);
   }, []);
 
-  const handleCallQueue = async (queueId: string, queueNumber: string) => {
+  const handleCallQueue = (queueId: string, queueNumber: string) => {
     setIsCallActive(true);
     setCurrentCallingQueue(queueId);
-    
+
+    // Segera mainkan pengumuman suara seperti di Dashboard.tsx (tanpa menunggu response)
     try {
-      // Call API to update queue status and trigger announcement
-      const response = await apiService.antrian.panggil(parseInt(queueId), {
-        petugas_id: parseInt(user?.id || '1'),
-        counter: counter.toString()
-      });
-      
-      if (response.data.success) {
-        // Play announcement using voice service
-        if (isSoundEnabled && currentSettings.enableVoiceAnnouncement && voiceSupported) {
-          await announcePatient({
-            nomor_antrian: queueNumber,
-            counter: counter.toString(),
-            nama: queueData.find(q => q.id === queueId)?.patient_name,
-            useGoogleTTS: true // Use Google TTS for better quality
-          });
+      const queueItem = queueData.find(q => q.id === queueId);
+      if (queueItem && isSoundEnabled && currentSettings.enableVoiceAnnouncement) {
+        const announcement = `Nomor antrian ${queueItem.queue_number}, atas nama ${queueItem.patient_name}, silakan menuju ke counter ${counter}`;
+
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+          const utterance = new SpeechSynthesisUtterance(announcement);
+          utterance.lang = currentSettings.language === 'id' ? 'id-ID' : 'en-US';
+          utterance.rate = 0.9;
+          utterance.pitch = 1;
+          utterance.volume = Math.min(Math.max((settings.volume ?? 80) / 100, 0), 1);
+
+          const voices = speechSynthesis.getVoices();
+          const indoVoice = voices.find(v => v.lang.includes('id') || v.name.toLowerCase().includes('indones'));
+          if (indoVoice) utterance.voice = indoVoice;
+
+          speechSynthesis.cancel();
+          speechSynthesis.speak(utterance);
         }
-        
-        // Update local state
-        const updatedQueues = queueData.map(q => 
-          q.id === queueId 
+
+        // Nada notifikasi tambahan
+        try {
+          const audio = new Audio('/sounds/call-notification.mp3');
+          audio.play().catch(() => {});
+        } catch {}
+      }
+    } catch (e) {
+      console.warn('Voice announcement failed:', e);
+    }
+
+    router.post(`/antrian/${queueId}/panggil`, {
+      petugas_id: parseInt(user?.id || '1'),
+      counter: counter.toString()
+    }, {
+      preserveState: true,
+      preserveScroll: true,
+      onSuccess: () => {
+        // Update local state untuk feedback cepat (realtime tetap akan mensinkronkan)
+        const updatedQueues = queueData.map(q =>
+          q.id === queueId
             ? { ...q, status: 'dipanggil' as const, call_count: (q.call_count || 0) + 1, last_called: new Date().toISOString() }
             : q
         );
-        
-        // WebSocket will handle real-time updates, but update local state for immediate feedback
+
         setAntrianList(updatedQueues.map(q => ({
           id: parseInt(q.id),
           nomor_antrian: q.queue_number,
@@ -194,18 +253,19 @@ export default function Pemanggilan({
           alamat: '',
           tanggal_lahir: '',
           jenis_pemeriksaan_id: 1,
-          status: q.status,
+          status: q.status as 'menunggu' | 'dipanggil' | 'sedang_dilayani' | 'selesai' | 'dibatalkan',
           waktu_daftar: q.registration_time,
           waktu_panggil: q.last_called,
         })));
+      },
+      onError: (error) => {
+        console.error('Failed to call queue:', error);
+      },
+      onFinish: () => {
+        setIsCallActive(false);
+        setCurrentCallingQueue(null);
       }
-      
-    } catch (error) {
-      console.error('Failed to call queue:', error);
-    } finally {
-      setIsCallActive(false);
-      setCurrentCallingQueue(null);
-    }
+    });
   };
 
   const playAnnouncement = async (queueNumber: string) => {
@@ -217,7 +277,7 @@ export default function Pemanggilan({
         utterance.lang = currentSettings.language === 'id' ? 'id-ID' : 'en-US';
         utterance.volume = currentSettings.volume / 100;
         utterance.onend = () => resolve();
-        
+
         // Repeat the announcement
         let repeatCount = 0;
         const repeatAnnouncement = () => {
@@ -231,7 +291,7 @@ export default function Pemanggilan({
             }, repeatCount === 0 ? 0 : currentSettings.intervalBetweenCalls * 1000);
           }
         };
-        
+
         repeatAnnouncement();
       } else {
         // Fallback to audio file
@@ -242,29 +302,34 @@ export default function Pemanggilan({
     });
   };
 
-  const handleStartService = async (queueId: string) => {
-    try {
-      await router.patch(`/petugas/queue/${queueId}/start`);
-    } catch (error) {
-      console.error('Failed to start service:', error);
-    }
+  const handleStartService = (queueId: string) => {
+    router.post(`/antrian/${queueId}/mulai-layanan`, {}, {
+      preserveState: true,
+      onError: (error) => {
+        console.error('Failed to start service:', error);
+      }
+    });
   };
 
-  const handleSkipQueue = async (queueId: string) => {
-    try {
-      await router.patch(`/petugas/queue/${queueId}/skip`);
-    } catch (error) {
-      console.error('Failed to skip queue:', error);
-    }
+  const handleSkipQueue = (queueId: string) => {
+    router.post(`/antrian/${queueId}/batal`, {}, {
+      preserveState: true,
+      onError: (error) => {
+        console.error('Failed to skip queue:', error);
+      }
+    });
   };
 
-  const handleSaveSettings = async () => {
-    try {
-      await router.patch('/petugas/call-settings', settings);
-      setShowSettings(false);
-    } catch (error) {
-      console.error('Failed to save settings:', error);
-    }
+  const handleSaveSettings = () => {
+    router.patch('/petugas/call-settings', settings, {
+      preserveState: true,
+      onSuccess: () => {
+        setShowSettings(false);
+      },
+      onError: (error) => {
+        console.error('Failed to save settings:', error);
+      }
+    });
   };
 
   const getNextQueue = () => {
@@ -291,8 +356,8 @@ export default function Pemanggilan({
   const nextQueue = getNextQueue();
 
   return (
-    <PetugasLayout 
-      title="Pemanggilan Antrian" 
+    <PetugasLayout
+      title="Pemanggilan Antrian"
       description="Sistem pemanggilan antrian laboratorium"
     >
       <div className="space-y-6">
@@ -305,18 +370,18 @@ export default function Pemanggilan({
             <p className="text-gray-600 mt-1">
               Counter {counter} - Kelola pemanggilan antrian pasien
             </p>
-            
+
             {/* Connection Status */}
             <div className="flex items-center space-x-4 mt-2">
               <div className={`flex items-center space-x-2 px-3 py-1 rounded-full text-sm ${
-                isConnected 
-                  ? 'bg-green-100 text-green-700' 
+                isConnected
+                  ? 'bg-green-100 text-green-700'
                   : 'bg-red-100 text-red-700'
               }`}>
                 {isConnected ? <Wifi className="w-4 h-4" /> : <WifiOff className="w-4 h-4" />}
                 <span>{isConnected ? 'Live' : 'Offline'}</span>
               </div>
-              
+
               {voiceSupported && (
                 <div className="flex items-center space-x-2 px-3 py-1 rounded-full text-sm bg-blue-100 text-blue-700">
                   <Volume2 className="w-4 h-4" />
@@ -325,7 +390,7 @@ export default function Pemanggilan({
               )}
             </div>
           </div>
-          
+
           <div className="flex items-center space-x-3 mt-4 lg:mt-0">
             <button
               onClick={() => setIsSoundEnabled(!isSoundEnabled)}
@@ -342,7 +407,7 @@ export default function Pemanggilan({
               )}
               {isSoundEnabled ? 'Suara On' : 'Suara Off'}
             </button>
-            
+
             <button
               onClick={() => setShowSettings(!showSettings)}
               className="inline-flex items-center px-3 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-sm"
@@ -350,13 +415,13 @@ export default function Pemanggilan({
               <Settings className="h-4 w-4 mr-2" />
               Pengaturan
             </button>
-            
+
             <button
               onClick={() => router.reload()}
               disabled={loading}
               className={`inline-flex items-center px-3 py-2 rounded-lg transition-colors text-sm ${
-                loading 
-                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed' 
+                loading
+                  ? 'bg-gray-100 text-gray-400 cursor-not-allowed'
                   : 'bg-blue-600 text-white hover:bg-blue-700'
               }`}
             >
@@ -372,7 +437,7 @@ export default function Pemanggilan({
             <h3 className="text-lg font-semibold text-gray-900 mb-4">
               Pengaturan Pemanggilan
             </h3>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -387,7 +452,7 @@ export default function Pemanggilan({
                   className="w-full"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Jumlah Pengulangan
@@ -404,7 +469,7 @@ export default function Pemanggilan({
                   <option value={5}>5x</option>
                 </select>
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Interval Pengulangan (detik)
@@ -420,7 +485,7 @@ export default function Pemanggilan({
                   <option value={15}>15 detik</option>
                 </select>
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
                   Bahasa Pengumuman
@@ -434,7 +499,7 @@ export default function Pemanggilan({
                   <option value="en">English</option>
                 </select>
               </div>
-              
+
               <div className="flex items-center">
                 <label className="flex items-center">
                   <input
@@ -447,7 +512,7 @@ export default function Pemanggilan({
                 </label>
               </div>
             </div>
-            
+
             <div className="flex justify-end space-x-3 mt-6">
               <button
                 onClick={() => setShowSettings(false)}
@@ -479,7 +544,7 @@ export default function Pemanggilan({
                   </div>
                 </div>
               </div>
-              
+
               <button
                 onClick={() => handleCallQueue(nextQueue.id, nextQueue.queue_number)}
                 disabled={isCallActive}
@@ -510,7 +575,7 @@ export default function Pemanggilan({
                   className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent w-64"
                 />
               </div>
-              
+
               <div className="flex items-center space-x-2">
                 <Filter className="h-5 w-5 text-gray-400" />
                 <select
@@ -525,7 +590,7 @@ export default function Pemanggilan({
                 </select>
               </div>
             </div>
-            
+
             <div className="text-sm text-gray-600">
               Menampilkan {filteredQueues.length} antrian
             </div>
@@ -539,7 +604,7 @@ export default function Pemanggilan({
               Daftar Antrian Counter {counter}
             </h3>
           </div>
-          
+
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-gray-200">
               <thead className="bg-gray-50">
@@ -624,7 +689,7 @@ export default function Pemanggilan({
                           {getCallButtonText(queue)}
                         </button>
                       )}
-                      
+
                       {queue.status === 'dipanggil' && (
                         <div className="flex space-x-1">
                           <button
@@ -655,7 +720,7 @@ export default function Pemanggilan({
                           </button>
                         </div>
                       )}
-                      
+
                       {queue.status === 'sedang_dilayani' && (
                         <span className="inline-flex items-center px-3 py-1 bg-blue-100 text-blue-800 rounded text-xs font-medium">
                           <User className="h-3 w-3 mr-1" />
@@ -667,7 +732,7 @@ export default function Pemanggilan({
                 ))}
               </tbody>
             </table>
-            
+
             {filteredQueues.length === 0 && (
               <div className="text-center py-12">
                 <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />

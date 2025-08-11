@@ -1,10 +1,5 @@
 # TODO:
 
-- [x] 4.1.1: Implementasi API calls di frontend dengan Axios setup dan error handling (priority: High)
-- [x] 4.1.2: Setup WebSocket connection di frontend untuk real-time updates (priority: High)
-- [x] 4.1.3: Implementasi voice integration testing dengan Google TTS API (priority: Medium)
-- [x] 4.2.1: Implementasi browser print API dengan CSS print layout (priority: Medium)
-- [x] 4.2.2: Setup thermal printer integration dengan ESC/POS commands (priority: Medium)
-- [x] 4.3.1: Setup unit testing untuk models dan services (priority: Medium)
-- [ ] 4.3.2: Setup feature testing untuk API endpoints (**IN PROGRESS**) (priority: Medium)
-- [ ] 4.3.3: Setup frontend component testing dengan Jest dan React Testing Library (priority: Low)
+- [x] fix_dashboard_infinite_loop: Perbaiki error "Maximum update depth exceeded" di DashboardAntrian.tsx dengan menggunakan useMemo untuk statsData dan mengoptimalkan useEffect (priority: High)
+- [x] optimize_statsdata_calculation: Gunakan useMemo untuk statsData agar tidak dihitung ulang setiap render (priority: High)
+- [x] fix_lastupdate_useeffect: Optimasi useEffect untuk lastUpdate agar hanya update saat data benar-benar berubah dari API/WebSocket (priority: High)

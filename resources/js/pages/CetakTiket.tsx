@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { router } from '@inertiajs/react';
-import { 
-  Printer, 
-  Download, 
-  ArrowLeft, 
-  CheckCircle, 
+import {
+  Printer,
+  Download,
+  ArrowLeft,
+  CheckCircle,
   Clock,
   MapPin,
   Phone,
@@ -71,7 +71,7 @@ export default function CetakTiket({ antrian, success, message }: CetakTiketProp
     if (ticketRef.current) {
       const printContent = ticketRef.current.innerHTML;
       const printWindow = window.open('', '_blank');
-      
+
       if (printWindow) {
         printWindow.document.write(`
           <!DOCTYPE html>
@@ -125,12 +125,12 @@ export default function CetakTiket({ antrian, success, message }: CetakTiketProp
             </body>
           </html>
         `);
-        
+
         printWindow.document.close();
         printWindow.focus();
         printWindow.print();
         printWindow.close();
-        
+
         setPrintCount(prev => prev + 1);
       }
     }
@@ -141,41 +141,41 @@ export default function CetakTiket({ antrian, success, message }: CetakTiketProp
       // Create a canvas to convert HTML to image
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
-      
+
       if (ctx) {
         canvas.width = 400;
         canvas.height = 600;
-        
+
         // Simple text-based ticket for download
         ctx.fillStyle = 'white';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        
+
         ctx.fillStyle = 'black';
         ctx.font = 'bold 24px Arial';
         ctx.textAlign = 'center';
-        
+
         let y = 50;
         ctx.fillText('LABORATORIUM KLINIK', canvas.width / 2, y);
-        
+
         y += 40;
         ctx.font = 'bold 48px Arial';
         ctx.fillText(antrianData.nomorAntrian, canvas.width / 2, y);
-        
+
         y += 60;
         ctx.font = '16px Arial';
         ctx.fillText(antrianData.namaPasien, canvas.width / 2, y);
-        
+
         y += 30;
         ctx.fillText(antrianData.jenisLab, canvas.width / 2, y);
-        
+
         y += 40;
         ctx.fillText(`Waktu Daftar: ${formatDateTime(antrianData.waktuDaftar)}`, canvas.width / 2, y);
-        
+
         if (antrianData.posisiAntrian) {
           y += 30;
           ctx.fillText(`Posisi Antrian: ${antrianData.posisiAntrian}`, canvas.width / 2, y);
         }
-        
+
         // Convert to blob and download
         canvas.toBlob((blob) => {
           if (blob) {
@@ -212,11 +212,11 @@ export default function CetakTiket({ antrian, success, message }: CetakTiketProp
 
   const getEstimatedCallTime = () => {
     if (!antrianData.posisiAntrian || !antrianData.estimasiWaktu) return null;
-    
+
     const avgTimePerQueue = 10; // minutes
     const estimatedMinutes = antrianData.posisiAntrian * avgTimePerQueue;
     const callTime = new Date(Date.now() + estimatedMinutes * 60000);
-    
+
     return callTime.toLocaleTimeString('id-ID', {
       hour: '2-digit',
       minute: '2-digit'
@@ -337,9 +337,9 @@ export default function CetakTiket({ antrian, success, message }: CetakTiketProp
                   {/* QR Code */}
                   {antrianData.qrCode && (
                     <div className="my-4">
-                      <img 
-                        src={antrianData.qrCode} 
-                        alt="QR Code" 
+                      <img
+                        src={antrianData.qrCode}
+                        alt="QR Code"
                         className="w-20 h-20 mx-auto"
                       />
                       <div className="text-xs text-gray-500 mt-1">Scan untuk info antrian</div>
@@ -367,7 +367,7 @@ export default function CetakTiket({ antrian, success, message }: CetakTiketProp
                   <Printer className="h-4 w-4 mr-2" />
                   {isLoading ? 'Mencetak...' : 'Cetak Tiket'}
                 </button>
-                
+
                 <button
                   onClick={handleDownload}
                   className="flex-1 inline-flex items-center justify-center px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
@@ -399,7 +399,7 @@ export default function CetakTiket({ antrian, success, message }: CetakTiketProp
                       <p className="text-sm text-gray-600">{formatDateTime(antrianData.waktuDaftar)}</p>
                     </div>
                   </div>
-                  
+
                   {antrianData.posisiAntrian && (
                     <div className="flex items-center">
                       <User className="h-5 w-5 text-yellow-600 mr-3" />
@@ -409,7 +409,7 @@ export default function CetakTiket({ antrian, success, message }: CetakTiketProp
                       </div>
                     </div>
                   )}
-                  
+
                   {getEstimatedCallTime() && (
                     <div className="flex items-center">
                       <Calendar className="h-5 w-5 text-green-600 mr-3" />
@@ -483,7 +483,7 @@ export default function CetakTiket({ antrian, success, message }: CetakTiketProp
                   <QrCode className="h-4 w-4 mr-2" />
                   Cek Status Antrian
                 </button>
-                
+
                 <button
                   onClick={() => router.visit('/')}
                   className="flex-1 inline-flex items-center justify-center px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"

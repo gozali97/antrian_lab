@@ -42,7 +42,6 @@ class StoreAntrianRequest extends FormRequest
             'tanggal_lahir' => [
                 'required',
                 'date',
-                'before:today',
                 'after:1900-01-01'
             ],
             'jenis_kelamin' => [
@@ -54,7 +53,7 @@ class StoreAntrianRequest extends FormRequest
                 'string',
                 'max:500'
             ],
-            'no_telepon' => [
+            'no_hp' => [
                 'required',
                 'string',
                 'regex:/^[0-9+\-\s]+$/',
@@ -85,7 +84,7 @@ class StoreAntrianRequest extends FormRequest
                 'string',
                 'max:255'
             ],
-            'kontak_darurat_telepon' => [
+            'kontak_darurat_hp' => [
                 'nullable',
                 'string',
                 'regex:/^[0-9+\-\s]+$/',
@@ -119,19 +118,19 @@ class StoreAntrianRequest extends FormRequest
             'jenis_kelamin.required' => 'Jenis kelamin wajib dipilih.',
             'jenis_kelamin.in' => 'Jenis kelamin harus L (Laki-laki) atau P (Perempuan).',
             'alamat.required' => 'Alamat wajib diisi.',
-            'no_telepon.required' => 'Nomor telepon wajib diisi.',
-            'no_telepon.regex' => 'Format nomor telepon tidak valid.',
-            'no_telepon.min' => 'Nomor telepon minimal 10 digit.',
-            'no_telepon.max' => 'Nomor telepon maksimal 15 digit.',
+            'no_hp.required' => 'Nomor HP wajib diisi.',
+            'no_hp.regex' => 'Format nomor HP tidak valid.',
+            'no_hp.min' => 'Nomor HP minimal 10 digit.',
+            'no_hp.max' => 'Nomor HP maksimal 15 digit.',
             'jenis_pemeriksaan_id.required' => 'Jenis pemeriksaan wajib dipilih.',
             'jenis_pemeriksaan_id.exists' => 'Jenis pemeriksaan tidak valid.',
             'keluhan.max' => 'Keluhan maksimal 1000 karakter.',
             'riwayat_penyakit.max' => 'Riwayat penyakit maksimal 1000 karakter.',
             'alergi_obat.max' => 'Alergi obat maksimal 500 karakter.',
             'kontak_darurat_nama.max' => 'Nama kontak darurat maksimal 255 karakter.',
-            'kontak_darurat_telepon.regex' => 'Format nomor telepon kontak darurat tidak valid.',
-            'kontak_darurat_telepon.min' => 'Nomor telepon kontak darurat minimal 10 digit.',
-            'kontak_darurat_telepon.max' => 'Nomor telepon kontak darurat maksimal 15 digit.',
+            'kontak_darurat_hp.regex' => 'Format nomor HP kontak darurat tidak valid.',
+            'kontak_darurat_hp.min' => 'Nomor HP kontak darurat minimal 10 digit.',
+            'kontak_darurat_hp.max' => 'Nomor HP kontak darurat maksimal 15 digit.',
             'prioritas.in' => 'Prioritas harus normal, urgent, atau emergency.'
         ];
     }
@@ -149,13 +148,13 @@ class StoreAntrianRequest extends FormRequest
             'tanggal_lahir' => 'tanggal lahir',
             'jenis_kelamin' => 'jenis kelamin',
             'alamat' => 'alamat',
-            'no_telepon' => 'nomor telepon',
+            'no_hp' => 'nomor HP',
             'jenis_pemeriksaan_id' => 'jenis pemeriksaan',
             'keluhan' => 'keluhan',
             'riwayat_penyakit' => 'riwayat penyakit',
             'alergi_obat' => 'alergi obat',
             'kontak_darurat_nama' => 'nama kontak darurat',
-            'kontak_darurat_telepon' => 'nomor telepon kontak darurat',
+            'kontak_darurat_hp' => 'nomor HP kontak darurat',
             'prioritas' => 'prioritas'
         ];
     }

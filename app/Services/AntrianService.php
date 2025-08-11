@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Antrian;
 use App\Models\JenisPemeriksaan;
+use App\Events\AntrianCreated;
+use App\Events\AntrianCalled;
 use App\Events\AntrianUpdated;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +30,7 @@ class AntrianService
                 'tanggal_lahir' => $data['tanggal_lahir'],
                 'jenis_kelamin' => $data['jenis_kelamin'],
                 'alamat' => $data['alamat'],
-                'no_telepon' => $data['no_telepon'],
+                'no_hp' => $data['no_hp'],
                 'jenis_pemeriksaan_id' => $data['jenis_pemeriksaan_id'],
                 'keluhan' => $data['keluhan'] ?? null,
                 'riwayat_penyakit' => $data['riwayat_penyakit'] ?? null,
@@ -42,7 +44,7 @@ class AntrianService
             ]);
 
             // Broadcast event for real-time updates
-            broadcast(new AntrianUpdated($antrian, 'created'));
+            broadcast(new AntrianCreated($antrian));
 
             return $antrian;
         });
@@ -102,13 +104,29 @@ class AntrianService
      */
     public function calculateAverageServiceTime(): int
     {
-        $averageTime = Antrian::where('status', 'selesai')
+        $completedAntrian = Antrian::where('status', 'selesai')
             ->whereDate('waktu_daftar', today())
             ->whereNotNull('waktu_selesai')
-            ->selectRaw('AVG(TIMESTAMPDIFF(MINUTE, waktu_mulai, waktu_selesai)) as avg_time')
-            ->value('avg_time');
+            ->whereNotNull('waktu_panggil')
+            ->get();
         
-        return (int) ($averageTime ?? 15); // Default 15 minutes
+        if ($completedAntrian->isEmpty()) {
+            return 15; // Default 15 minutes
+        }
+        
+        $totalMinutes = 0;
+        $count = 0;
+        
+        foreach ($completedAntrian as $antrian) {
+            if ($antrian->waktu_panggil && $antrian->waktu_selesai) {
+                $start = Carbon::parse($antrian->waktu_panggil);
+                $end = Carbon::parse($antrian->waktu_selesai);
+                $totalMinutes += $start->diffInMinutes($end);
+                $count++;
+            }
+        }
+        
+        return $count > 0 ? (int) ($totalMinutes / $count) : 15;
     }
 
     /**
@@ -130,18 +148,19 @@ class AntrianService
             // Update status to dipanggil
             $nextAntrian->update([
                 'status' => 'dipanggil',
-                'waktu_dipanggil' => now()
+                'waktu_panggil' => now()
             ]);
             
             // Create pemanggilan record
             $nextAntrian->pemanggilan()->create([
-                'petugas_id' => $petugasId,
+                'user_id' => $petugasId,
+                'jenis_panggilan' => 'pertama',
                 'waktu_panggil' => now(),
-                'status' => 'dipanggil'
+                'berhasil' => true
             ]);
             
             // Broadcast event
-            broadcast(new AntrianUpdated($nextAntrian, 'called'));
+            broadcast(new AntrianCalled($nextAntrian));
             
             return $nextAntrian;
         });
@@ -154,15 +173,15 @@ class AntrianService
     {
         return DB::transaction(function () use ($antrian, $petugasId) {
             $antrian->update([
-                'status' => 'sedang_diperiksa',
-                'waktu_mulai' => now()
+                'status' => 'sedang_diperiksa'
             ]);
             
             // Update pemanggilan status
-            $antrian->pemanggilan()->where('petugas_id', $petugasId)
-                ->update([
-                    'status' => 'sedang_diperiksa',
-                    'waktu_mulai' => now()
+            $antrian->pemanggilan()->where('user_id', $petugasId)
+                ->latest()
+                ->first()
+                ?->update([
+                    'catatan' => 'Pemeriksaan dimulai'
                 ]);
             
             // Broadcast event
@@ -180,15 +199,15 @@ class AntrianService
         return DB::transaction(function () use ($antrian, $petugasId, $catatan) {
             $antrian->update([
                 'status' => 'selesai',
-                'waktu_selesai' => now(),
-                'catatan_petugas' => $catatan
+                'waktu_selesai' => now()
             ]);
             
             // Update pemanggilan status
-            $antrian->pemanggilan()->where('petugas_id', $petugasId)
-                ->update([
-                    'status' => 'selesai',
-                    'waktu_selesai' => now()
+            $antrian->pemanggilan()->where('user_id', $petugasId)
+                ->latest()
+                ->first()
+                ?->update([
+                    'catatan' => $catatan ?? 'Pemeriksaan selesai'
                 ]);
             
             // Broadcast event
@@ -205,8 +224,7 @@ class AntrianService
     {
         return DB::transaction(function () use ($antrian, $alasan) {
             $antrian->update([
-                'status' => 'batal',
-                'catatan_petugas' => $alasan
+                'status' => 'batal'
             ]);
             
             // Broadcast event
